@@ -332,7 +332,7 @@ nav .tab.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px rgba(139,79,
       <div id="pfRank" style="display:none;margin:0 auto 12px;padding:8px 16px;border-radius:99px;font-weight:800;font-size:14px;line-height:1.5"></div>
       <select id="pc"></select>
       <textarea id="bioInput" maxlength="120" placeholder="เรารัก ธีรยอด"></textarea>
-      <button class="sm" id="bioSave" style="margin-top:8px">บันทึกคำแนะนำตัว</button>
+      <div id="bioHint" style="font-size:12px;opacity:.5;margin-top:6px">แตะที่อื่นเพื่อบันทึกอัตโนมัติ</div>
       <div class="row" style="margin-top:16px"><button class="sm" id="outBtn">ออกจากระบบ</button></div>
     </div>
   </div>
@@ -476,7 +476,21 @@ nav .tab.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px rgba(139,79,
       if($('pfRank')) $('pfRank').style.display='none';
     }
   }
-  if($('bioSave')){ $('bioSave').onclick=async function(){ if(!user||!profile) return; var b=($('bioInput').value||'').trim().slice(0,120)||DEFAULT_BIO; await sb.from('profiles').update({bio:b,updated_at:new Date().toISOString()}).eq('id',user.id); profile.bio=b; alert('บันทึกแล้ว'); }; }
+  async function saveBioAuto(){
+    if(!user||!profile||!$('bioInput')) return;
+    var b=($('bioInput').value||'').trim().slice(0,120)||DEFAULT_BIO;
+    if(b===(profile.bio||DEFAULT_BIO)) return;
+    try{
+      await sb.from('profiles').update({bio:b,updated_at:new Date().toISOString()}).eq('id',user.id);
+      profile.bio=b;
+      var h=$('bioHint');
+      if(h){ h.textContent='บันทึกแล้ว'; h.style.opacity='.85'; setTimeout(function(){ h.textContent='แตะที่อื่นเพื่อบันทึกอัตโนมัติ'; h.style.opacity='.5'; },1500); }
+    }catch(e){ console.warn(e); }
+  }
+  if($('bioInput')){
+    $('bioInput').addEventListener('blur', saveBioAuto);
+    $('bioInput').addEventListener('keydown', function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); this.blur(); } });
+  }
   loadLocal(); renderHome();
   refreshUser().then(function(){ sb.auth.onAuthStateChange(function(){ refreshUser(); }); });
   closeProfile(); go('Home');
