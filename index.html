@@ -275,6 +275,24 @@ nav .tab.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px rgba(139,79,
   box-shadow:0 8px 24px rgba(139,79,255,.15)
 }
 #pAcc h2{margin-bottom:16px}
+.av-full{
+  position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.92);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  backdrop-filter:blur(12px)
+}
+.av-full[hidden]{display:none !important}
+.av-full img{
+  max-width:min(92vw,420px);max-height:78vh;border-radius:24px;
+  object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.5);
+  border:2px solid rgba(255,255,255,.12)
+}
+.av-full .close{
+  position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;
+  border:0;background:rgba(255,255,255,.14);color:#fff;width:40px;height:40px;
+  border-radius:50%;font-size:22px;cursor:pointer;z-index:2
+}
+#pmAv{cursor:pointer}
+#pmAv:active{opacity:.85}
 </style>
 </head>
 <body>
@@ -347,6 +365,12 @@ nav .tab.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px rgba(139,79,
     <div class="mins" id="pmMins">0 นาที</div>
   </div>
 </div>
+
+<div id="avFull" class="av-full" hidden>
+  <button class="close" id="avFullClose" type="button">×</button>
+  <img id="avFullImg" src="" alt="รูปโปรไฟล์">
+</div>
+
 </main>
 <nav>
   <button class="tab on" id="nHome">หน้าหลัก</button>
@@ -428,8 +452,24 @@ nav .tab.on{background:var(--grad);color:#fff;box-shadow:0 8px 20px rgba(139,79,
   function renderHome(){ $('today').textContent=Math.round(data.today||0); $('total').textContent=Math.round(data.total||0); }
   $('avBtn').onclick=function(){ $('avFile').click(); };
   $('avFile').onchange=async function(){ var file=this.files&&this.files[0]; if(!file||!user) return; if(file.size>2*1024*1024){ alert('ไฟล์ใหญ่เกิน 2MB'); return; } try{ $('pfAv').textContent='...'; var ext=(file.name.split('.').pop()||'jpg').toLowerCase(); if(['jpg','jpeg','png','webp','gif'].indexOf(ext)<0) ext='jpg'; var path=user.id+'/avatar.'+ext; var up=await sb.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type}); if(up.error) throw up.error; var pub=sb.storage.from('avatars').getPublicUrl(path); var url=pub.data.publicUrl+'?t='+Date.now(); await sb.from('profiles').update({avatar_url:url,updated_at:new Date().toISOString()}).eq('id',user.id); profile.avatar_url=url; setAvatarEl($('pfAv'),url,(profile.username||'?')[0].toUpperCase()); }catch(e){ alert('อัปโหลดไม่สำเร็จ: '+(e.message||e)); renderAcc(); } this.value=''; };
-  function closeProfile(){ var m=$('profModal'); if(m){ m.hidden=true; m.style.display='none'; } }
-  function showProfile(r){ if(!r||!r.username) return; setAvatarEl($('pmAv'),r.avatar_url,(r.username||'?')[0].toUpperCase()); $('pmAv').classList.add('ring','lg'); $('pmName').textContent=r.username||''; $('pmMeta').textContent=(r.province||'')+(r.region?' · '+r.region:''); $('pmBio').textContent=(r.bio&&String(r.bio).trim())?String(r.bio).trim():DEFAULT_BIO; $('pmMins').textContent=Math.round(r.total_situps||0)+' นาที'; var m=$('profModal'); m.hidden=false; m.style.display='flex'; }
+  function closeProfile(){ var m=$('profModal'); if(m){ m.hidden=true; m.style.display='none'; } if(typeof closeFullAvatar==='function') closeFullAvatar(); }
+  var viewAvatarUrl='';
+  function showProfile(r){ if(!r||!r.username) return; viewAvatarUrl=r.avatar_url||''; setAvatarEl($('pmAv'),r.avatar_url,(r.username||'?')[0].toUpperCase()); $('pmAv').classList.add('ring','lg'); $('pmName').textContent=r.username||''; $('pmMeta').textContent=(r.province||'')+(r.region?' · '+r.region:''); $('pmBio').textContent=(r.bio&&String(r.bio).trim())?String(r.bio).trim():DEFAULT_BIO; $('pmMins').textContent=Math.round(r.total_situps||0)+' นาที'; var m=$('profModal'); m.hidden=false; m.style.display='flex'; }
+  function openFullAvatar(url){
+    if(!url) return;
+    var box=$('avFull'), img=$('avFullImg');
+    if(!box||!img) return;
+    img.src=url;
+    box.hidden=false; box.style.display='flex';
+  }
+  function closeFullAvatar(){
+    var box=$('avFull'), img=$('avFullImg');
+    if(box){ box.hidden=true; box.style.display='none'; }
+    if(img) img.src='';
+  }
+  if($('pmAv')) $('pmAv').onclick=function(e){ e.stopPropagation(); if(viewAvatarUrl) openFullAvatar(viewAvatarUrl); };
+  if($('avFullClose')) $('avFullClose').onclick=function(e){ e.stopPropagation(); closeFullAvatar(); };
+  if($('avFull')) $('avFull').onclick=function(e){ if(e.target===$('avFull')) closeFullAvatar(); };
   if($('pmClose')) $('pmClose').onclick=function(e){ e.stopPropagation(); closeProfile(); };
   if($('profModal')) $('profModal').onclick=function(e){ if(e.target===$('profModal')) closeProfile(); };
   async function loadUserRank(){
